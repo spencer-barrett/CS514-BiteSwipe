@@ -6,9 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from biteswipe_api.config import get_settings
 from biteswipe_api.firebase import init_firebase
-from biteswipe_api.routers import restaurants, users
-from biteswipe_api.schemas.health import HealthResponse
 from biteswipe_api.routers import restaurants, swipes, users
+from biteswipe_api.schemas.health import HealthResponse
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
