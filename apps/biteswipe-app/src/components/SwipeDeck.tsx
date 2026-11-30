@@ -106,14 +106,24 @@ export function SwipeDeck() {
     };
   }, []);
 
-  const commitSwipe = useCallback(
+  const triggerSwipe = useCallback(
     (liked: boolean) => {
-      const [card, ...rest] = deckRef.current;
-      if (!card) return;
+      const card = deckRef.current[0];
+      if (exitingRef.current || !card) return;
 
+      exitingRef.current = true;
+      pointerStartRef.current = null;
+      didDragRef.current = false;
+      setIsDragging(false);
+      setExiting(liked ? "like" : "pass");
+      setDragOffset({ x: liked ? 480 : -480, y: 24 });
+
+      // Record the swipe immediately so navigating away during the fly-out
+      // animation cannot drop the request, and clear any prior refill error so
+      // the next refill attempt can proceed.
       seen.current.add(card.id);
+      setFeedError(null);
       setSwipeError(null);
-      setDeckBoth(rest.filter((r) => r.id !== card.id));
 
       const request = apiFetch("/api/swipes", {
         method: "POST",
@@ -131,30 +141,16 @@ export function SwipeDeck() {
         });
 
       pendingSwipes.current.add(request);
-    },
-    [setDeckBoth],
-  );
-
-  const triggerSwipe = useCallback(
-    (liked: boolean) => {
-      if (exitingRef.current || deckRef.current.length === 0) return;
-
-      exitingRef.current = true;
-      pointerStartRef.current = null;
-      didDragRef.current = false;
-      setIsDragging(false);
-      setExiting(liked ? "like" : "pass");
-      setDragOffset({ x: liked ? 480 : -480, y: 24 });
 
       exitTimerRef.current = window.setTimeout(() => {
-        commitSwipe(liked);
+        setDeckBoth(deckRef.current.filter((r) => r.id !== card.id));
         setExiting(null);
         setDragOffset({ x: 0, y: 0 });
         exitingRef.current = false;
         exitTimerRef.current = null;
       }, FLY_OUT_MS);
     },
-    [commitSwipe],
+    [setDeckBoth],
   );
 
   // Refill when running low on cards (skip when in an error state so we don't spin).

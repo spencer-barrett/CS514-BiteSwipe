@@ -85,7 +85,7 @@ export function SavedPage() {
   }
 
   async function handleLoadMore() {
-    if (loadingMore || !hasMore) return;
+    if (loadingMore || !hasMore || togglingIds.size > 0) return;
     const epoch = requestEpochRef.current;
     const likedParam = tab === "liked" ? "true" : "false";
     const offset = items.length;
@@ -120,6 +120,7 @@ export function SavedPage() {
   }
 
   async function handleFlipSwipe(restaurant: SwipedRestaurant) {
+    if (loadingMore) return;
     const nextLiked = !restaurant.liked;
     setTogglingIds((prev) => new Set(prev).add(restaurant.id));
     setError(null);
@@ -323,7 +324,7 @@ export function SavedPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        disabled={isToggling}
+                        disabled={isToggling || loadingMore}
                         onClick={() => void handleFlipSwipe(restaurant)}
                       >
                         {restaurant.liked ? (
@@ -353,7 +354,7 @@ export function SavedPage() {
               <Button
                 variant="outline"
                 onClick={() => void handleLoadMore()}
-                disabled={loadingMore}
+                disabled={loadingMore || togglingIds.size > 0}
               >
                 {loadingMore ? "Loading…" : "Load more"}
               </Button>

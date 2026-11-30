@@ -76,12 +76,16 @@ export function formatTime(timeStr: string): string {
   return `${hour12}:${mins} ${period}`;
 }
 
-export function formatInterval(hour: RestaurantHour): string {
-  if (
+function isOpen24Hours(hour: RestaurantHour): boolean {
+  return (
     hour.open_time === "00:00:00" &&
-    hour.close_time === "00:00:00" &&
-    hour.closes_next_day
-  ) {
+    ((hour.close_time === "00:00:00" && hour.closes_next_day) ||
+      hour.close_time === "23:59:00")
+  );
+}
+
+export function formatInterval(hour: RestaurantHour): string {
+  if (isOpen24Hours(hour)) {
     return "Open 24 hours";
   }
   return `${formatTime(hour.open_time)} – ${formatTime(hour.close_time)}`;
@@ -124,6 +128,10 @@ export function isOpenNow(
   const yesterday = (today + 6) % 7;
 
   for (const h of hours) {
+    if (h.day_of_week === today && isOpen24Hours(h)) {
+      return true;
+    }
+
     const open = parseMinutes(h.open_time);
     const close = parseMinutes(h.close_time);
 
