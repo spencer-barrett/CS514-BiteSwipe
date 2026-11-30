@@ -15,12 +15,12 @@ from sqlalchemy.orm import selectinload
 
 from biteswipe_api.dependencies import CurrentUser, DbSession
 from biteswipe_api.models import Restaurant, Swipe
+from biteswipe_api.schemas.restaurant import RestaurantSummary
 from biteswipe_api.schemas.swipe import (
     SwipeCreate,
     SwipedRestaurant,
     SwipeResponse,
 )
-from biteswipe_api.schemas.restaurant import RestaurantSummary
 
 router = APIRouter(prefix="/api", tags=["swipes"])
 
