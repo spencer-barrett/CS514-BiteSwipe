@@ -1,23 +1,54 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
+import { Link } from "react-router";
+import { RiRefreshLine } from "@remixicon/react";
 
-import { RestaurantCard } from "./RestaurantCard";
+import { RestaurantCard, type SwipeFeedback } from "./RestaurantCard";
+import { RestaurantDetailModal } from "./RestaurantDetailModal";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api";
-import type { Restaurant } from "../lib/types";
+import type { Restaurant } from "@/lib/types";
 
 const DECK_SIZE = 10;
 const REFILL_AT = 3;
+const SWIPE_THRESHOLD = 100;
+const DRAG_CLICK_SLOP = 8;
+const FLY_OUT_MS = 220;
+
+type DragOffset = { x: number; y: number };
 
 export function SwipeDeck() {
   const [deck, setDeck] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(false);
   const [exhausted, setExhausted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [feedError, setFeedError] = useState<string | null>(null);
+  const [swipeError, setSwipeError] = useState<string | null>(null);
+  const [detailTarget, setDetailTarget] = useState<Restaurant | null>(null);
+
+  // Drag & fly-out animation state
+  const [dragOffset, setDragOffset] = useState<DragOffset>({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [exiting, setExiting] = useState<"like" | "pass" | null>(null);
 
   const seen = useRef<Set<number>>(new Set());
   const refilling = useRef(false);
-
+  const pendingSwipes = useRef<Set<Promise<void>>>(new Set());
   const deckRef = useRef<Restaurant[]>([]);
+  const exitingRef = useRef(false);
+  const exitTimerRef = useRef<number | null>(null);
+
+  const pointerStartRef = useRef<{ id: number; x: number; y: number } | null>(
+    null,
+  );
+  const didDragRef = useRef(false);
+
   const setDeckBoth = useCallback((next: Restaurant[]) => {
     deckRef.current = next;
     setDeck(next);
@@ -26,9 +57,17 @@ export function SwipeDeck() {
   const loadMore = useCallback(async () => {
     if (refilling.current) return;
     refilling.current = true;
+    setFetching(true);
+    setFeedError(null);
     try {
+      // Wait for any in-flight swipes to commit so /api/feed won't return
+      // restaurants that were just swiped off the deck.
+      if (pendingSwipes.current.size > 0) {
+        await Promise.allSettled([...pendingSwipes.current]);
+      }
+
       const res = await apiFetch(`/api/feed?limit=${DECK_SIZE}`);
-      if (!res.ok) throw new Error(`feed failed: ${res.status}`);
+      if (!res.ok) throw new Error(`Could not load feed (${res.status})`);
       const batch: Restaurant[] = await res.json();
 
       const inDeck = new Set(deckRef.current.map((r) => r.id));
@@ -38,13 +77,16 @@ export function SwipeDeck() {
 
       setDeckBoth([...deckRef.current, ...fresh]);
 
-      if (batch.length === 0) setExhausted(true);
+      if (batch.length === 0) {
+        setExhausted(true);
+      }
     } catch (err) {
-      setError(
+      setFeedError(
         err instanceof Error ? err.message : "Could not load restaurants",
       );
     } finally {
       refilling.current = false;
+      setFetching(false);
       setLoading(false);
     }
   }, [setDeckBoth]);
@@ -53,42 +95,148 @@ export function SwipeDeck() {
     void loadMore();
   }, [loadMore]);
 
-  const swipe = useCallback(
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+      }
+    };
+  }, []);
+
+  const commitSwipe = useCallback(
     (liked: boolean) => {
       const [card, ...rest] = deckRef.current;
       if (!card) return;
 
       seen.current.add(card.id);
-
+      setSwipeError(null);
       setDeckBoth(rest.filter((r) => r.id !== card.id));
 
-      void apiFetch("/api/swipes", {
+      const request = apiFetch("/api/swipes", {
         method: "POST",
         body: JSON.stringify({ restaurant_id: card.id, liked }),
       })
         .then((res) => {
           if (!res.ok) throw new Error(`swipe failed: ${res.status}`);
         })
-        .catch(() => setError("A swipe didn't save"));
+        .catch(() => setSwipeError("A swipe didn't save — try again later."))
+        .finally(() => {
+          pendingSwipes.current.delete(request);
+        });
+
+      pendingSwipes.current.add(request);
     },
     [setDeckBoth],
   );
 
-  // Refill
+  const triggerSwipe = useCallback(
+    (liked: boolean) => {
+      if (exitingRef.current || deckRef.current.length === 0) return;
+
+      exitingRef.current = true;
+      setIsDragging(false);
+      setExiting(liked ? "like" : "pass");
+      setDragOffset({ x: liked ? 480 : -480, y: 24 });
+
+      exitTimerRef.current = window.setTimeout(() => {
+        commitSwipe(liked);
+        setExiting(null);
+        setDragOffset({ x: 0, y: 0 });
+        exitingRef.current = false;
+        exitTimerRef.current = null;
+      }, FLY_OUT_MS);
+    },
+    [commitSwipe],
+  );
+
+  // Refill when running low on cards (skip when in an error state so we don't spin).
   useEffect(() => {
-    if (!loading && !exhausted && deck.length <= REFILL_AT) void loadMore();
-  }, [deck.length, loading, exhausted, loadMore]);
+    if (!loading && !exhausted && !feedError && deck.length <= REFILL_AT) {
+      void loadMore();
+    }
+  }, [deck.length, loading, exhausted, feedError, loadMore]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key === "ArrowLeft") swipe(false);
-      if (event.key === "ArrowRight") swipe(true);
+      if (detailTarget) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.key === "ArrowLeft") triggerSwipe(false);
+      if (event.key === "ArrowRight") triggerSwipe(true);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [swipe]);
+  }, [triggerSwipe, detailTarget]);
 
-  if (loading) {
+  function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (exitingRef.current) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    pointerStartRef.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+    };
+    didDragRef.current = false;
+    setIsDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
+    const start = pointerStartRef.current;
+    if (!start || start.id !== event.pointerId) return;
+
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.hypot(dx, dy) >= DRAG_CLICK_SLOP) {
+      didDragRef.current = true;
+    }
+    setDragOffset({ x: dx, y: dy });
+  }
+
+  function finishPointer(event: PointerEvent<HTMLDivElement>, cancelled: boolean) {
+    const start = pointerStartRef.current;
+    if (!start || start.id !== event.pointerId) return;
+
+    const dx = event.clientX - start.x;
+    pointerStartRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    setIsDragging(false);
+
+    if (!cancelled && Math.abs(dx) >= SWIPE_THRESHOLD) {
+      triggerSwipe(dx > 0);
+    } else {
+      setDragOffset({ x: 0, y: 0 });
+    }
+  }
+
+  function handleClickCapture(event: MouseEvent<HTMLDivElement>) {
+    if (didDragRef.current) {
+      event.preventDefault();
+      event.stopPropagation();
+      didDragRef.current = false;
+    }
+  }
+
+  function handleRetry() {
+    setLoading(true);
+    void loadMore();
+  }
+
+  const current = deck[0];
+  const next = deck[1];
+
+  if (!current && (loading || fetching)) {
     return (
       <div className="mx-auto w-full max-w-sm">
         <div className="aspect-3/4 w-full animate-pulse rounded-2xl bg-muted" />
@@ -96,30 +244,99 @@ export function SwipeDeck() {
     );
   }
 
-  const current = deck[0];
-  const next = deck[1];
+  if (!current && feedError) {
+    return (
+      <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-3 py-16 text-center">
+        <p className="text-xl font-semibold text-foreground">
+          Couldn't load restaurants
+        </p>
+        <p className="text-sm text-muted-foreground">{feedError}</p>
+        <Button onClick={handleRetry} className="mt-2">
+          <RiRefreshLine className="size-4" aria-hidden />
+          Try again
+        </Button>
+      </div>
+    );
+  }
 
   if (!current) {
     return (
       <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-3 py-16 text-center">
-        <p className="text-xl font-semibold">That's everywhere</p>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-xl font-semibold text-foreground">
+          That's everywhere
+        </p>
+        <p className="text-sm text-muted-foreground">
           You've swiped through every restaurant we have.
         </p>
+        <Link
+          to="/saved"
+          className="mt-2 inline-flex h-9 items-center justify-center rounded-4xl bg-brand px-5 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand/90"
+        >
+          View saved restaurants
+        </Link>
       </div>
     );
   }
+
+  const dragProgress = Math.min(Math.abs(dragOffset.x) / SWIPE_THRESHOLD, 1);
+  const swipeFeedback: SwipeFeedback | null =
+    exiting !== null
+      ? { direction: exiting, strength: 1 }
+      : dragOffset.x !== 0
+        ? {
+            direction: dragOffset.x > 0 ? "like" : "pass",
+            strength: dragProgress,
+          }
+        : null;
+
+  const rotation = dragOffset.x * 0.04;
+  const nextScale = 0.95 + dragProgress * 0.05;
+  const nextOpacity = 0.45 + dragProgress * 0.55;
 
   return (
     <div className="mx-auto w-full max-w-sm">
       <div className="relative">
         {next && (
-          <div className="absolute inset-0 scale-95 opacity-40" aria-hidden>
-            <RestaurantCard restaurant={next} />
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              transform: `scale(${nextScale})`,
+              opacity: nextOpacity,
+              transition: isDragging
+                ? "none"
+                : "transform 200ms ease-out, opacity 200ms ease-out",
+            }}
+            aria-hidden
+          >
+            <RestaurantCard
+              key={next.id}
+              restaurant={next}
+              interactive={false}
+            />
           </div>
         )}
-        <div className="relative">
-          <RestaurantCard restaurant={current} />
+
+        <div
+          className="relative touch-none cursor-grab active:cursor-grabbing"
+          style={{
+            transform: `translate3d(${dragOffset.x}px, ${dragOffset.y * 0.25}px, 0) rotate(${rotation}deg)`,
+            opacity: exiting ? 0 : 1,
+            transition: isDragging
+              ? "none"
+              : `transform ${FLY_OUT_MS}ms ease-out, opacity ${FLY_OUT_MS}ms ease-out`,
+          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={(e) => finishPointer(e, false)}
+          onPointerCancel={(e) => finishPointer(e, true)}
+          onClickCapture={handleClickCapture}
+        >
+          <RestaurantCard
+            key={current.id}
+            restaurant={current}
+            swipeFeedback={swipeFeedback}
+            onOpenDetails={() => setDetailTarget(current)}
+          />
         </div>
       </div>
 
@@ -128,7 +345,8 @@ export function SwipeDeck() {
           variant="outline"
           size="lg"
           className="min-w-32"
-          onClick={() => swipe(false)}
+          disabled={exiting !== null}
+          onClick={() => triggerSwipe(false)}
           aria-label={`Pass on ${current.name}`}
         >
           I'll Pass
@@ -136,25 +354,31 @@ export function SwipeDeck() {
         <Button
           size="lg"
           className="min-w-32 bg-brand text-brand-foreground hover:bg-brand/90"
-          onClick={() => swipe(true)}
+          disabled={exiting !== null}
+          onClick={() => triggerSwipe(true)}
           aria-label={`Save ${current.name}`}
         >
           Like
         </Button>
       </div>
 
-      <p className="text-muted-foreground mt-3 text-center text-xs">
-        Use ← and → to swipe
+      <p className="mt-3 text-center text-xs text-muted-foreground">
+        Drag card or use ← and → to swipe
       </p>
 
-      {error && (
+      {(swipeError || feedError) && (
         <p
           role="status"
-          className="text-muted-foreground mt-2 text-center text-xs"
+          className="mt-2 text-center text-xs text-destructive"
         >
-          {error}
+          {swipeError ?? feedError}
         </p>
       )}
+
+      <RestaurantDetailModal
+        restaurant={detailTarget}
+        onClose={() => setDetailTarget(null)}
+      />
     </div>
   );
 }

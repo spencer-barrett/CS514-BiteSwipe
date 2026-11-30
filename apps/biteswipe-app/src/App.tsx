@@ -1,14 +1,22 @@
-import { AuthPage } from './pages/AuthPage'
-import { Home } from './pages/Home'
-import { useAuth } from './lib/auth-context'
+import { Navigate, Route, Routes } from "react-router";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { AuthPage } from "./pages/AuthPage";
+import { Home } from "./pages/Home";
+import { RestaurantDetailPage } from "./pages/RestaurantDetailPage";
+import { SavedPage } from "./pages/SavedPage";
 
 function App() {
-  const { user, loading } = useAuth()
-
-  if (loading) return null
-  if (!user) return <AuthPage />
-
-  return <Home />
+  return (
+    <Routes>
+      <Route path="/login" element={<AuthPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/" element={<Home />} />
+        <Route path="/saved" element={<SavedPage />} />
+        <Route path="/restaurants/:id" element={<RestaurantDetailPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
 }
 
-export default App
+export default App;
