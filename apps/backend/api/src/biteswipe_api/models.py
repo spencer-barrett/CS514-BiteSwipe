@@ -57,6 +57,7 @@ class Restaurant(Base):
         CheckConstraint("external_rating BETWEEN 0 AND 5", name="ck_restaurants_rating"),
         CheckConstraint("lat BETWEEN -90 AND 90", name="ck_restaurants_lat"),
         CheckConstraint("lng BETWEEN -180 AND 180", name="ck_restaurants_lng"),
+        UniqueConstraint("name", "address_line1", name="uq_restaurants_name_address"),
         # No UNIQUE on google_place_id yet: six IDs in the seed data are each
         # shared by two different businesses.
         Index("ix_restaurants_place_id", "google_place_id"),
