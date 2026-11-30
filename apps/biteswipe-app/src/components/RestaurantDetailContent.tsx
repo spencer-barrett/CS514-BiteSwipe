@@ -10,7 +10,11 @@ import {
   RiTimeLine,
 } from "@remixicon/react";
 import { apiFetch } from "@/lib/api";
-import { buildWeeklySchedule, isOpenNow } from "@/lib/hours";
+import {
+  buildWeeklySchedule,
+  getRestaurantDayOfWeek,
+  isOpenNow,
+} from "@/lib/hours";
 import type { Restaurant, RestaurantDetail } from "@/lib/types";
 
 type RestaurantDetailContentProps = {
@@ -96,7 +100,7 @@ export function RestaurantDetailContent({
   const activePhoto = photos[activeIndex];
   const openStatus = detail ? isOpenNow(detail.hours) : null;
   const schedule = detail ? buildWeeklySchedule(detail.hours) : [];
-  const todayDow = new Date().getDay();
+  const todayDow = getRestaurantDayOfWeek();
 
   const fullAddress = detail?.zip
     ? `${display.address_line1}, ${display.city}, ${display.state} ${detail.zip}`

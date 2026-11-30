@@ -20,7 +20,9 @@ export function RestaurantDetailPage() {
     <main className="mx-auto w-full max-w-2xl px-4 py-6">
       <button
         type="button"
-        onClick={() => void navigate(-1)}
+        onClick={() =>
+          void (location.key === "default" ? navigate("/") : navigate(-1))
+        }
         className="mb-4 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         <RiArrowLeftLine className="size-4" aria-hidden />

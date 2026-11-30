@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   RiArrowLeftLine,
@@ -14,40 +14,52 @@ import type { Restaurant, SwipedRestaurant } from "@/lib/types";
 
 type Tab = "liked" | "passed";
 
+const PAGE_SIZE = 50;
+
 export function SavedPage() {
   const [tab, setTab] = useState<Tab>("liked");
   const [items, setItems] = useState<SwipedRestaurant[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
   const [detailTarget, setDetailTarget] = useState<Restaurant | null>(null);
-
   const [reloadKey, setReloadKey] = useState(0);
+
+  // Incremented on every tab change or full reload so stale Load More responses
+  // from a previous tab can never overwrite the current tab's list.
+  const requestEpochRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
+    const epoch = ++requestEpochRef.current;
     const likedParam = tab === "liked" ? "true" : "false";
 
-    apiFetch(`/api/swipes?liked=${likedParam}&limit=200`)
+    apiFetch(`/api/swipes?liked=${likedParam}&limit=${PAGE_SIZE}&offset=0`)
       .then(async (res) => {
         if (!res.ok) throw new Error(`Could not load swipes (${res.status})`);
         return (await res.json()) as SwipedRestaurant[];
       })
       .then((data) => {
-        if (!cancelled) {
+        if (!cancelled && epoch === requestEpochRef.current) {
           setItems(data);
+          setHasMore(data.length === PAGE_SIZE);
           setError(null);
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
+        if (!cancelled && epoch === requestEpochRef.current) {
           setError(
             err instanceof Error ? err.message : "Could not load swipes",
           );
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && epoch === requestEpochRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       });
 
     return () => {
@@ -58,14 +70,53 @@ export function SavedPage() {
   function selectTab(nextTab: Tab) {
     if (nextTab === tab) return;
     setTab(nextTab);
+    setItems([]);
+    setHasMore(false);
     setLoading(true);
+    setLoadingMore(false);
     setError(null);
   }
 
   function handleRetry() {
     setLoading(true);
+    setLoadingMore(false);
     setError(null);
     setReloadKey((k) => k + 1);
+  }
+
+  async function handleLoadMore() {
+    if (loadingMore || !hasMore) return;
+    const epoch = requestEpochRef.current;
+    const likedParam = tab === "liked" ? "true" : "false";
+    const offset = items.length;
+
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const res = await apiFetch(
+        `/api/swipes?liked=${likedParam}&limit=${PAGE_SIZE}&offset=${offset}`,
+      );
+      if (!res.ok) throw new Error(`Could not load more swipes (${res.status})`);
+      const batch: SwipedRestaurant[] = await res.json();
+      if (epoch !== requestEpochRef.current) return;
+
+      setItems((prev) => {
+        const existing = new Set(prev.map((item) => item.id));
+        const fresh = batch.filter((item) => !existing.has(item.id));
+        return [...prev, ...fresh];
+      });
+      setHasMore(batch.length === PAGE_SIZE);
+    } catch (err) {
+      if (epoch === requestEpochRef.current) {
+        setError(
+          err instanceof Error ? err.message : "Could not load more swipes",
+        );
+      }
+    } finally {
+      if (epoch === requestEpochRef.current) {
+        setLoadingMore(false);
+      }
+    }
   }
 
   async function handleFlipSwipe(restaurant: SwipedRestaurant) {
@@ -186,115 +237,129 @@ export function SavedPage() {
           </Link>
         </div>
       ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((restaurant) => {
-            const photo = restaurant.photo_urls[0];
-            const isToggling = togglingIds.has(restaurant.id);
-            return (
-              <li
-                key={restaurant.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-shadow hover:shadow-md"
-              >
-                <button
-                  type="button"
-                  onClick={() => setDetailTarget(restaurant)}
-                  className="group relative aspect-16/10 w-full cursor-pointer overflow-hidden bg-muted text-left"
+        <>
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((restaurant) => {
+              const photo = restaurant.photo_urls[0];
+              const isToggling = togglingIds.has(restaurant.id);
+              return (
+                <li
+                  key={restaurant.id}
+                  className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-shadow hover:shadow-md"
                 >
-                  {photo ? (
-                    <img
-                      src={photo}
-                      alt={restaurant.name}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-brand/10 p-4">
-                      <span className="text-center text-xl font-black text-brand/40">
-                        {restaurant.name}
-                      </span>
-                    </div>
-                  )}
-
-                  {restaurant.external_rating !== null && (
-                    <div className="absolute top-2.5 right-2.5 flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-xs">
-                      <RiStarFill
-                        className="size-3 text-amber-400"
-                        aria-hidden
-                      />
-                      <span>{restaurant.external_rating.toFixed(1)}</span>
-                    </div>
-                  )}
-                </button>
-
-                <div className="flex flex-1 flex-col p-4">
                   <button
                     type="button"
                     onClick={() => setDetailTarget(restaurant)}
-                    className="cursor-pointer text-left"
+                    className="group relative aspect-16/10 w-full cursor-pointer overflow-hidden bg-muted text-left"
                   >
-                    <h2 className="line-clamp-1 text-base font-bold text-foreground hover:underline">
-                      {restaurant.name}
-                    </h2>
+                    {photo ? (
+                      <img
+                        src={photo}
+                        alt={restaurant.name}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-brand/10 p-4">
+                        <span className="text-center text-xl font-black text-brand/40">
+                          {restaurant.name}
+                        </span>
+                      </div>
+                    )}
+
+                    {restaurant.external_rating !== null && (
+                      <div className="absolute top-2.5 right-2.5 flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-xs">
+                        <RiStarFill
+                          className="size-3 text-amber-400"
+                          aria-hidden
+                        />
+                        <span>{restaurant.external_rating.toFixed(1)}</span>
+                      </div>
+                    )}
                   </button>
 
-                  <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                    {restaurant.address_line1}
-                    {restaurant.price_level !== null && (
-                      <span className="ml-1.5 font-semibold text-foreground">
-                        {"$".repeat(restaurant.price_level)}
-                      </span>
-                    )}
-                  </p>
-
-                  {restaurant.cuisines.length > 0 && (
-                    <ul className="mt-2.5 flex flex-wrap gap-1">
-                      {restaurant.cuisines.slice(0, 3).map((cuisine) => (
-                        <li
-                          key={cuisine}
-                          className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground"
-                        >
-                          {cuisine}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-                    <Button
-                      variant="ghost"
-                      size="sm"
+                  <div className="flex flex-1 flex-col p-4">
+                    <button
+                      type="button"
                       onClick={() => setDetailTarget(restaurant)}
+                      className="cursor-pointer text-left"
                     >
-                      Details
-                    </Button>
+                      <h2 className="line-clamp-1 text-base font-bold text-foreground hover:underline">
+                        {restaurant.name}
+                      </h2>
+                    </button>
 
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={isToggling}
-                      onClick={() => void handleFlipSwipe(restaurant)}
-                    >
-                      {restaurant.liked ? (
-                        <>
-                          <RiCloseLine className="size-3.5" aria-hidden />
-                          Remove
-                        </>
-                      ) : (
-                        <>
-                          <RiHeartFill
-                            className="size-3.5 text-brand"
-                            aria-hidden
-                          />
-                          Move to Liked
-                        </>
+                    <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                      {restaurant.address_line1}
+                      {restaurant.price_level !== null && (
+                        <span className="ml-1.5 font-semibold text-foreground">
+                          {"$".repeat(restaurant.price_level)}
+                        </span>
                       )}
-                    </Button>
+                    </p>
+
+                    {restaurant.cuisines.length > 0 && (
+                      <ul className="mt-2.5 flex flex-wrap gap-1">
+                        {restaurant.cuisines.slice(0, 3).map((cuisine) => (
+                          <li
+                            key={cuisine}
+                            className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground"
+                          >
+                            {cuisine}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDetailTarget(restaurant)}
+                      >
+                        Details
+                      </Button>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={isToggling}
+                        onClick={() => void handleFlipSwipe(restaurant)}
+                      >
+                        {restaurant.liked ? (
+                          <>
+                            <RiCloseLine className="size-3.5" aria-hidden />
+                            Remove
+                          </>
+                        ) : (
+                          <>
+                            <RiHeartFill
+                              className="size-3.5 text-brand"
+                              aria-hidden
+                            />
+                            Move to Liked
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+
+          {hasMore && (
+            <div className="mt-6 flex justify-center">
+              <Button
+                variant="outline"
+                onClick={() => void handleLoadMore()}
+                disabled={loadingMore}
+              >
+                {loadingMore ? "Loading…" : "Load more"}
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       <RestaurantDetailModal

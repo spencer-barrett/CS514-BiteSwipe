@@ -75,10 +75,13 @@ export function SwipeDeck() {
         (r) => !seen.current.has(r.id) && !inDeck.has(r.id),
       );
 
-      setDeckBoth([...deckRef.current, ...fresh]);
+      const nextDeck = [...deckRef.current, ...fresh];
+      setDeckBoth(nextDeck);
 
       if (batch.length === 0) {
         setExhausted(true);
+      } else if (nextDeck.length === 0 && fresh.length === 0) {
+        setFeedError("Could not load new restaurants. Please try again.");
       }
     } catch (err) {
       setFeedError(
@@ -119,7 +122,10 @@ export function SwipeDeck() {
         .then((res) => {
           if (!res.ok) throw new Error(`swipe failed: ${res.status}`);
         })
-        .catch(() => setSwipeError("A swipe didn't save — try again later."))
+        .catch(() => {
+          seen.current.delete(card.id);
+          setSwipeError("A swipe didn't save — try again later.");
+        })
         .finally(() => {
           pendingSwipes.current.delete(request);
         });
@@ -134,6 +140,8 @@ export function SwipeDeck() {
       if (exitingRef.current || deckRef.current.length === 0) return;
 
       exitingRef.current = true;
+      pointerStartRef.current = null;
+      didDragRef.current = false;
       setIsDragging(false);
       setExiting(liked ? "like" : "pass");
       setDragOffset({ x: liked ? 480 : -480, y: 24 });
@@ -179,25 +187,38 @@ export function SwipeDeck() {
     if (exitingRef.current) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
 
+    // Wait to capture the pointer until movement crosses DRAG_CLICK_SLOP so
+    // short taps still deliver click events to the photo-switcher buttons.
     pointerStartRef.current = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
     };
     didDragRef.current = false;
-    setIsDragging(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (exitingRef.current) return;
     const start = pointerStartRef.current;
     if (!start || start.id !== event.pointerId) return;
 
+    if (event.pointerType === "mouse" && event.buttons === 0) {
+      pointerStartRef.current = null;
+      setIsDragging(false);
+      setDragOffset({ x: 0, y: 0 });
+      return;
+    }
+
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    if (Math.hypot(dx, dy) >= DRAG_CLICK_SLOP) {
+
+    if (!didDragRef.current) {
+      if (Math.hypot(dx, dy) < DRAG_CLICK_SLOP) return;
       didDragRef.current = true;
+      setIsDragging(true);
+      event.currentTarget.setPointerCapture(event.pointerId);
     }
+
     setDragOffset({ x: dx, y: dy });
   }
 
@@ -206,14 +227,17 @@ export function SwipeDeck() {
     if (!start || start.id !== event.pointerId) return;
 
     const dx = event.clientX - start.x;
+    const wasDragging = didDragRef.current;
     pointerStartRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
 
+    if (exitingRef.current) return;
+
     setIsDragging(false);
 
-    if (!cancelled && Math.abs(dx) >= SWIPE_THRESHOLD) {
+    if (!cancelled && wasDragging && Math.abs(dx) >= SWIPE_THRESHOLD) {
       triggerSwipe(dx > 0);
     } else {
       setDragOffset({ x: 0, y: 0 });
@@ -317,6 +341,7 @@ export function SwipeDeck() {
         )}
 
         <div
+          key={current.id}
           className="relative touch-none cursor-grab active:cursor-grabbing"
           style={{
             transform: `translate3d(${dragOffset.x}px, ${dragOffset.y * 0.25}px, 0) rotate(${rotation}deg)`,
@@ -332,7 +357,6 @@ export function SwipeDeck() {
           onClickCapture={handleClickCapture}
         >
           <RestaurantCard
-            key={current.id}
             restaurant={current}
             swipeFeedback={swipeFeedback}
             onOpenDetails={() => setDetailTarget(current)}
