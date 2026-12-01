@@ -82,6 +82,30 @@ def test_feed_orders_by_rating_nulls_last_and_excludes_swiped(
     ]
 
 
+def test_feed_cold_start_preserves_rating_order_across_full_range(
+    auth_client_for: AuthClientFactory,
+    db_session: Session,
+) -> None:
+    unrated = make_restaurant(
+        db_session, name="No Rating", address_line1="101 Cold St", external_rating=None
+    )
+    zero = make_restaurant(
+        db_session, name="Zero Rated", address_line1="102 Cold St", external_rating=Decimal("0.0")
+    )
+    low = make_restaurant(
+        db_session, name="Low Rated", address_line1="103 Cold St", external_rating=Decimal("2.5")
+    )
+    high = make_restaurant(
+        db_session, name="High Rated", address_line1="104 Cold St", external_rating=Decimal("4.7")
+    )
+    db_session.commit()
+
+    authed = auth_client_for(uid="uid-cold-start", email="cold@example.com")
+    res = authed.get("/api/feed")
+    assert res.status_code == 200
+    assert [r["id"] for r in res.json()] == [high.id, low.id, zero.id, unrated.id]
+
+
 def test_create_swipe_upserts_and_returns_404_for_missing_restaurant(
     auth_client_for: AuthClientFactory,
     db_session: Session,
