@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthPage } from "./pages/AuthPage";
 import { Home } from "./pages/Home";
+import { OnboardingPage } from "./pages/OnboardingPage";
 import { RestaurantDetailPage } from "./pages/RestaurantDetailPage";
 import { SavedPage } from "./pages/SavedPage";
 
@@ -10,6 +11,7 @@ function App() {
     <Routes>
       <Route path="/login" element={<AuthPage />} />
       <Route element={<ProtectedRoute />}>
+        <Route path="/onboarding" element={<OnboardingPage />} />
         <Route path="/" element={<Home />} />
         <Route path="/saved" element={<SavedPage />} />
         <Route path="/restaurants/:id" element={<RestaurantDetailPage />} />
