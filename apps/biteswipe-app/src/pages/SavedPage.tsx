@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
-  RiArrowLeftLine,
   RiCloseLine,
   RiHeartFill,
   RiRefreshLine,
@@ -162,15 +161,9 @@ export function SavedPage() {
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
-          >
-            <RiArrowLeftLine className="size-4" aria-hidden />
-            <span>Back to Discover</span>
-          </Link>
-        </div>
+        <h1 className="text-2xl font-black tracking-tight text-foreground">
+          Saved
+        </h1>
 
         <div
           role="tablist"

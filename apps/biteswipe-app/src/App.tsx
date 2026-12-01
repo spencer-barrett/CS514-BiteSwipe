@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
+import { AppLayout } from "./components/AppLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthPage } from "./pages/AuthPage";
 import { Home } from "./pages/Home";
@@ -11,10 +12,12 @@ function App() {
     <Routes>
       <Route path="/login" element={<AuthPage />} />
       <Route element={<ProtectedRoute />}>
-        <Route path="/onboarding" element={<OnboardingPage />} />
-        <Route path="/" element={<Home />} />
-        <Route path="/saved" element={<SavedPage />} />
-        <Route path="/restaurants/:id" element={<RestaurantDetailPage />} />
+        <Route element={<AppLayout />}>
+          <Route path="/onboarding" element={<OnboardingPage />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/saved" element={<SavedPage />} />
+          <Route path="/restaurants/:id" element={<RestaurantDetailPage />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

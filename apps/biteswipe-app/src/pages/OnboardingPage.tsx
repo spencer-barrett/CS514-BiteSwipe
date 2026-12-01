@@ -272,7 +272,7 @@ function OnboardingForm({ profile }: { profile: UserProfile }) {
   const hasLocation = homeLat !== null && homeLng !== null;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col justify-center px-4 py-4">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-4">
       <div className="mb-3 flex items-end justify-between gap-3">
         <div>
           <div className="flex items-center gap-3">
@@ -286,9 +286,11 @@ function OnboardingForm({ profile }: { profile: UserProfile }) {
                 <span>Back</span>
               </button>
             )}
-            <p className="md:text-xl  sm:text-xs font-black tracking-tight text-foreground">
-              <span className="text-brand">Bite</span>Swipe
-            </p>
+            {!isEditing && (
+              <p className="md:text-xl  sm:text-xs font-black tracking-tight text-foreground">
+                <span className="text-brand">Bite</span>Swipe
+              </p>
+            )}
           </div>
           <h1 className="mt-0.5 text-2xl font-black tracking-tight text-foreground">
             {isEditing ? "Your taste preferences" : "Tell us what you crave"}
