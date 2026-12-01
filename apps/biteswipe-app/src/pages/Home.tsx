@@ -1,19 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
-import { apiFetch } from "@/lib/api";
 import { SwipeDeck } from "@/components/SwipeDeck";
 
 export function Home() {
   const { user, logOut } = useAuth();
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    apiFetch("/api/me")
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .catch((err) => console.error("profile fetch failed", err));
-  }, []);
 
   async function handleSignOut() {
     setBusy(true);
@@ -30,6 +23,12 @@ export function Home() {
       <div className="mx-auto mb-4 flex w-full max-w-sm items-center justify-between gap-2 text-sm">
         <p className="truncate text-muted-foreground">{user?.email}</p>
         <div className="flex shrink-0 items-center gap-2">
+          <Link
+            to="/onboarding"
+            className="inline-flex h-8 items-center rounded-4xl border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            Preferences
+          </Link>
           <Link
             to="/saved"
             className="inline-flex h-8 items-center rounded-4xl border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted"

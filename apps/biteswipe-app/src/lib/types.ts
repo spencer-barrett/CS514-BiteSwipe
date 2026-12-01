@@ -38,3 +38,31 @@ export type Swipe = {
   liked: boolean;
   created_at: string;
 };
+
+export type CuisineSummary = {
+  id: number;
+  name: string;
+  restaurant_count: number;
+};
+
+export type UserProfile = {
+  id: number;
+  email: string;
+  display_name: string | null;
+  onboarding_completed: boolean;
+  preferred_cuisines: string[];
+  preferred_price_min: number | null;
+  preferred_price_max: number | null;
+  preferred_radius_mi: number | null;
+  home_lat: number | null;
+  home_lng: number | null;
+};
+
+export type UserPreferencesUpdate = {
+  preferred_cuisines: string[];
+  preferred_price_min: number | null;
+  preferred_price_max: number | null;
+  preferred_radius_mi: number | null;
+  home_lat: number | null;
+  home_lng: number | null;
+};
