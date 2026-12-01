@@ -11,6 +11,7 @@ const app = initializeApp({
 
 export const auth = getAuth(app);
 
-if (import.meta.env.DEV) {
-  connectAuthEmulator(auth, "http://localhost:9099", { disableWarnings: true });
+const emulatorUrl = import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_URL;
+if (import.meta.env.DEV && emulatorUrl) {
+  connectAuthEmulator(auth, emulatorUrl, { disableWarnings: true });
 }

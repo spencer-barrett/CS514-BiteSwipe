@@ -13,6 +13,20 @@ export type Restaurant = {
   photo_urls: string[];
 };
 
+export type RestaurantHour = {
+  day_of_week: number; // 0 = Sunday
+  open_time: string;
+  close_time: string;
+  closes_next_day: boolean;
+};
+
+export type RestaurantDetail = Restaurant & {
+  zip: string | null;
+  phone: string | null;
+  website: string | null;
+  hours: RestaurantHour[];
+};
+
 export type SwipedRestaurant = Restaurant & {
   liked: boolean;
   swiped_at: string;

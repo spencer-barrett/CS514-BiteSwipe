@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Navigate, useLocation } from "react-router";
 import { FirebaseError } from "firebase/app";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,13 @@ import {
 import { Input } from "@/components/ui/input";
 import foodBg from "@/assets/food-bg-1280.webp";
 
+type AuthLocationState = {
+  from?: { pathname?: string; search?: string };
+} | null;
+
 export function AuthPage() {
-  const { signIn, signUp } = useAuth();
+  const { user, loading, signIn, signUp } = useAuth();
+  const location = useLocation();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,6 +29,17 @@ export function AuthPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmTouched, setConfirmTouched] = useState(false);
+
+  const from = (location.state as AuthLocationState)?.from;
+  const redirectTo =
+    from?.pathname &&
+    from.pathname.startsWith("/") &&
+    from.pathname !== "/login"
+      ? `${from.pathname}${from.search ?? ""}`
+      : "/";
+
+  if (loading) return null;
+  if (user) return <Navigate to={redirectTo} replace />;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
