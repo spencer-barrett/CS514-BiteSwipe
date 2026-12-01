@@ -119,8 +119,8 @@ export function RestaurantCard({
           style={{ opacity: swipeFeedback.strength }}
           className={
             swipeFeedback.direction === "like"
-              ? "pointer-events-none absolute top-14 left-5 z-30 -rotate-12 rounded-lg border-4 border-emerald-400 bg-black/35 px-3 py-1 text-2xl font-black tracking-wider text-emerald-400 backdrop-blur-[2px]"
-              : "pointer-events-none absolute top-14 right-5 z-30 rotate-12 rounded-lg border-4 border-rose-400 bg-black/35 px-3 py-1 text-2xl font-black tracking-wider text-rose-400 backdrop-blur-[2px]"
+              ? "pointer-events-none absolute top-20 left-5 z-30 -rotate-12 rounded-lg border-4 border-emerald-400 bg-black/35 px-3 py-1 text-2xl font-black tracking-wider text-emerald-400 backdrop-blur-[2px]"
+              : "pointer-events-none absolute top-20 right-5 z-30 rotate-12 rounded-lg border-4 border-rose-400 bg-black/35 px-3 py-1 text-2xl font-black tracking-wider text-rose-400 backdrop-blur-[2px]"
           }
         >
           {swipeFeedback.direction === "like" ? "LIKE" : "PASS"}
