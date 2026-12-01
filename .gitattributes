@@ -1,0 +1,5 @@
+# Collapse generated lockfiles and seed datasets in GitHub diffs & language stats
+package-lock.json linguist-generated=true
+uv.lock linguist-generated=true
+apps/backend/api/data/clean/*.csv linguist-generated=true
+apps/backend/api/data/clean/report.txt linguist-generated=true
