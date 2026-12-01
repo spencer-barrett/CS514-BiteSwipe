@@ -27,16 +27,71 @@ from biteswipe_api.db import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(
+            "preferred_price_min BETWEEN 1 AND 4",
+            name="ck_users_preferred_price_min",
+        ),
+        CheckConstraint(
+            "preferred_price_max BETWEEN 1 AND 4",
+            name="ck_users_preferred_price_max",
+        ),
+        CheckConstraint(
+            "preferred_price_min IS NULL OR preferred_price_max IS NULL "
+            "OR preferred_price_min <= preferred_price_max",
+            name="ck_users_preferred_price_range",
+        ),
+        CheckConstraint(
+            "preferred_radius_mi BETWEEN 1 AND 30",
+            name="ck_users_preferred_radius_mi",
+        ),
+        CheckConstraint(
+            "home_lat BETWEEN -90 AND 90",
+            name="ck_users_home_lat",
+        ),
+        CheckConstraint(
+            "home_lng BETWEEN -180 AND 180",
+            name="ck_users_home_lng",
+        ),
+        CheckConstraint(
+            "(home_lat IS NULL) = (home_lng IS NULL)",
+            name="ck_users_home_coords_pair",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     firebase_uid: Mapped[str] = mapped_column(Text, unique=True, index=True)
     email: Mapped[str] = mapped_column(Text)
     display_name: Mapped[str | None] = mapped_column(Text)
+    preferred_price_min: Mapped[int | None] = mapped_column(SmallInteger)
+    preferred_price_max: Mapped[int | None] = mapped_column(SmallInteger)
+    preferred_radius_mi: Mapped[int | None] = mapped_column(SmallInteger)
+    home_lat: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    home_lng: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    onboarding_completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
     swipes: Mapped[list[Swipe]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    preferred_cuisines: Mapped[list[Cuisine]] = relationship(
+        secondary="user_preferred_cuisines",
+        order_by="Cuisine.name",
+    )
+
+
+class UserPreferredCuisine(Base):
+    """Association table for cuisines a user prefers."""
+
+    __tablename__ = "user_preferred_cuisines"
+    __table_args__ = (Index("ix_user_preferred_cuisines_cuisine", "cuisine_id"),)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    cuisine_id: Mapped[int] = mapped_column(
+        ForeignKey("cuisines.id", ondelete="CASCADE"), primary_key=True
+    )
 
 
 class Cuisine(Base):

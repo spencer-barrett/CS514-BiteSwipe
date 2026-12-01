@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from biteswipe_api.config import get_settings
 from biteswipe_api.firebase import init_firebase
-from biteswipe_api.routers import restaurants, swipes, users
+from biteswipe_api.routers import cuisines, restaurants, swipes, users
 from biteswipe_api.schemas.health import HealthResponse
 
 
@@ -25,6 +25,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
+app.include_router(cuisines.router)
 app.include_router(restaurants.router)
 app.include_router(users.router)
 app.include_router(swipes.router)
