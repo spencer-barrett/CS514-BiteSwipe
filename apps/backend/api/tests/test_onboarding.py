@@ -172,6 +172,8 @@ def test_update_preferences_rejects_unknown_cuisines(
         {"home_lng": -117.1611},
         {"home_lat": 95.0, "home_lng": -117.0},
         {"home_lat": 32.7, "home_lng": 185.0},
+        {"preferred_cuisines": [f"c{i}" for i in range(101)]},
+        {"preferred_cuisines": ["x" * 65]},
     ],
 )
 def test_update_preferences_validates_bounds_and_pairs(

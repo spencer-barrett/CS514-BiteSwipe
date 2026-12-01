@@ -14,8 +14,15 @@ from biteswipe_api.schemas.user import UserPreferencesUpdate, UserResponse
 router = APIRouter(prefix="/api", tags=["users"])
 
 
-def _load_user_with_preferences(session: DbSession, user_id: int) -> User:
+def _load_user_with_preferences(
+    session: DbSession,
+    user_id: int,
+    *,
+    for_update: bool = False,
+) -> User:
     stmt = select(User).where(User.id == user_id).options(selectinload(User.preferred_cuisines))
+    if for_update:
+        stmt = stmt.with_for_update()
     return session.scalars(stmt).one()
 
 
@@ -31,7 +38,12 @@ def update_preferences(
     user: CurrentUser,
     session: DbSession,
 ) -> UserResponse:
-    """Save onboarding or edited preferences and mark onboarding complete."""
+    """Replace all user preferences and mark onboarding complete.
+
+    This is a full-replacement PUT: omitted fields reset to their defaults
+    (`[]` / `None`), which also backs the skip-onboarding flow. Clients
+    editing preferences later should send the complete preference object.
+    """
     matched_cuisines: list[Cuisine] = []
     if payload.preferred_cuisines:
         matched_cuisines = list(
@@ -45,7 +57,7 @@ def update_preferences(
                 detail=f"Unknown cuisines: {', '.join(unknown)}",
             )
 
-    loaded = _load_user_with_preferences(session, user.id)
+    loaded = _load_user_with_preferences(session, user.id, for_update=True)
     loaded.preferred_cuisines = matched_cuisines
     loaded.preferred_price_min = payload.preferred_price_min
     loaded.preferred_price_max = payload.preferred_price_max

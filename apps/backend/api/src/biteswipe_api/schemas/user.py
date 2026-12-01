@@ -1,22 +1,25 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, Self
+from typing import Annotated, Any, Self
 
 from pydantic import (
     AliasChoices,
     BaseModel,
     ConfigDict,
     Field,
+    StringConstraints,
     field_validator,
     model_validator,
 )
 
+CuisineName = Annotated[str, StringConstraints(max_length=64)]
+
 
 class UserPreferencesUpdate(BaseModel):
-    """Preferences collected during onboarding (and editable later)."""
+    """Full-replacement payload for user onboarding/preference settings."""
 
-    preferred_cuisines: list[str] = Field(default_factory=list)
+    preferred_cuisines: list[CuisineName] = Field(default_factory=list, max_length=100)
     preferred_price_min: int | None = Field(default=None, ge=1, le=4)
     preferred_price_max: int | None = Field(default=None, ge=1, le=4)
     preferred_radius_mi: int | None = Field(default=None, ge=1, le=30)
