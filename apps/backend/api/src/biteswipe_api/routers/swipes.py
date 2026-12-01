@@ -37,9 +37,16 @@ def feed(
     session: DbSession,
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
     cuisine: Annotated[str | None, Query(description="filter by cuisine name")] = None,
+    lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    lng: Annotated[float | None, Query(ge=-180, le=180)] = None,
 ) -> list[Restaurant]:
     """Restaurants this user has not swiped yet, ranked for the user."""
-    stmt = build_feed_query(user, limit=limit, cuisine=cuisine)
+    if (lat is None) != (lng is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="lat and lng must both be provided or both be omitted",
+        )
+    stmt = build_feed_query(user, limit=limit, cuisine=cuisine, lat=lat, lng=lng)
     return list(session.scalars(stmt))
 
 

@@ -260,6 +260,72 @@ def test_feed_boosts_preferred_price_range_and_keeps_null_neutral(
     assert ids.index(in_range.id) < ids.index(unpriced.id) < ids.index(too_pricey.id)
 
 
+def test_feed_ranks_by_distance_from_home_and_allows_query_override(
+    auth_client_for: AuthClientFactory,
+    db_session: Session,
+) -> None:
+    # Downtown San Diego: (32.7157, -117.1611)
+    downtown = make_restaurant(
+        db_session,
+        name="Downtown Spot",
+        address_line1="401 Dist St",
+        lat=Decimal("32.715700"),
+        lng=Decimal("-117.161100"),
+        external_rating=Decimal("4.3"),
+    )
+    north_park = make_restaurant(
+        db_session,
+        name="North Park Spot",
+        address_line1="402 Dist St",
+        lat=Decimal("32.748300"),
+        lng=Decimal("-117.129600"),
+        external_rating=Decimal("4.3"),
+    )
+    la_jolla = make_restaurant(
+        db_session,
+        name="La Jolla Spot",
+        address_line1="403 Dist St",
+        lat=Decimal("32.847300"),
+        lng=Decimal("-117.274200"),
+        external_rating=Decimal("4.3"),
+    )
+    db_session.commit()
+
+    authed = auth_client_for(uid="uid-dist-rank", email="dist@example.com")
+    pref_res = authed.put(
+        "/api/me/preferences",
+        json={
+            "preferred_radius_mi": 5,
+            "home_lat": 32.7157,
+            "home_lng": -117.1611,
+        },
+    )
+    assert pref_res.status_code == 200
+
+    # Ranked using saved home coordinates (including exact 0-mile match on downtown).
+    home_res = authed.get("/api/feed")
+    assert home_res.status_code == 200
+    home_ids = [r["id"] for r in home_res.json()]
+    assert set(home_ids) == {downtown.id, north_park.id, la_jolla.id}
+    assert home_ids.index(downtown.id) < home_ids.index(north_park.id) < home_ids.index(la_jolla.id)
+
+    # Explicit query params override saved home coordinates (now near La Jolla).
+    override_res = authed.get("/api/feed", params={"lat": 32.8473, "lng": -117.2742})
+    assert override_res.status_code == 200
+    override_ids = [r["id"] for r in override_res.json()]
+    assert override_ids.index(la_jolla.id) < override_ids.index(downtown.id)
+
+
+def test_feed_rejects_partial_or_out_of_bounds_coordinates(
+    auth_client_for: AuthClientFactory,
+) -> None:
+    authed = auth_client_for(uid="uid-dist-invalid", email="badcoords@example.com")
+    assert authed.get("/api/feed", params={"lat": 32.7157}).status_code == 422
+    assert authed.get("/api/feed", params={"lng": -117.1611}).status_code == 422
+    assert authed.get("/api/feed", params={"lat": 95.0, "lng": -117.0}).status_code == 422
+    assert authed.get("/api/feed", params={"lat": 32.7, "lng": 185.0}).status_code == 422
+
+
 def test_create_swipe_upserts_and_returns_404_for_missing_restaurant(
     auth_client_for: AuthClientFactory,
     db_session: Session,

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from sqlalchemy import (
     ColumnElement,
     Float,
@@ -39,6 +41,14 @@ SWIPE_SMOOTHING_PRIOR = 2.0
 # Soft price-range adjustments; unpriced (NULL) restaurants stay neutral (0.0).
 PRICE_MATCH_BONUS = 0.5
 PRICE_MISMATCH_PENALTY = 0.5
+
+# Smooth proximity curve around `preferred_radius_mi` (no cliff at the edge).
+# Note: Haversine scans all candidate rows (~550 in this dataset); at larger
+# scale, PostGIS or a bounding-box prefilter would replace the full scan.
+EARTH_MI = 3958.8
+DISTANCE_MAX_BONUS = 0.75
+DISTANCE_OUTSIDE_PENALTY = 0.5
+DISTANCE_DEFAULT_SCALE_MI = 5.0
 
 FEED_CARD_LOADERS = (
     selectinload(Restaurant.cuisines),
@@ -121,11 +131,54 @@ def price_score_expr(user: User) -> ColumnElement[float]:
     )
 
 
+def distance_score_expr(
+    origin_lat: float | None,
+    origin_lng: float | None,
+    radius_mi: int | None,
+) -> ColumnElement[float]:
+    """Smooth proximity signal from an origin point and optional radius preference."""
+    if origin_lat is None or origin_lng is None:
+        return literal(0.0, type_=Float())
+
+    lat_rad = math.radians(origin_lat)
+    lng_rad = math.radians(origin_lng)
+    row_lat = func.radians(cast(Restaurant.lat, Float()), type_=Float())
+    row_lng = func.radians(cast(Restaurant.lng, Float()), type_=Float())
+
+    haversine_a = func.power(func.sin((row_lat - lat_rad) / 2.0), 2) + (
+        math.cos(lat_rad) * func.cos(row_lat) * func.power(func.sin((row_lng - lng_rad) / 2.0), 2)
+    )
+    # Clamp to [0, 1] so rounding error on identical coordinates never triggers domain errors.
+    clamped_a = func.least(1.0, func.greatest(0.0, haversine_a))
+    distance_mi: ColumnElement[float] = cast(
+        2.0 * EARTH_MI * func.asin(func.sqrt(clamped_a)), Float()
+    )
+
+    if radius_mi is None:
+        return cast(
+            DISTANCE_MAX_BONUS / (1.0 + distance_mi / DISTANCE_DEFAULT_SCALE_MI),
+            Float(),
+        )
+
+    radius = float(radius_mi)
+    # Continuous at distance == radius: +DISTANCE_MAX_BONUS at 0 mi -> 0.0 at radius
+    # -> smoothly approaches -DISTANCE_OUTSIDE_PENALTY beyond radius.
+    return cast(
+        case(
+            (distance_mi <= radius, DISTANCE_MAX_BONUS * (1.0 - distance_mi / radius)),
+            else_=-DISTANCE_OUTSIDE_PENALTY * (1.0 - radius / distance_mi),
+        ),
+        Float(),
+    )
+
+
 def build_feed_query(
     user: User,
     *,
     limit: int,
     cuisine: str | None = None,
+    lat: float | None = None,
+    lng: float | None = None,
 ) -> Select[Restaurant]:
     """Build the ranked unswiped restaurant query for a user."""
     already_swiped = exists().where(
@@ -133,7 +186,19 @@ def build_feed_query(
         Swipe.restaurant_id == Restaurant.id,
     )
 
-    score = rating_score_expr() + cuisine_score_expr(user.id) + price_score_expr(user)
+    if lat is not None and lng is not None:
+        origin_lat, origin_lng = lat, lng
+    elif user.home_lat is not None and user.home_lng is not None:
+        origin_lat, origin_lng = float(user.home_lat), float(user.home_lng)
+    else:
+        origin_lat, origin_lng = None, None
+
+    score = (
+        rating_score_expr()
+        + cuisine_score_expr(user.id)
+        + price_score_expr(user)
+        + distance_score_expr(origin_lat, origin_lng, user.preferred_radius_mi)
+    )
 
     stmt = (
         select(Restaurant)
