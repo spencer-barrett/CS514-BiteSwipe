@@ -16,13 +16,18 @@ export function RestaurantDetailPage() {
   const parsedId = Number(id);
   const validId = Number.isInteger(parsedId) && parsedId > 0;
 
+  function handleBack() {
+    const historyState = window.history.state as { idx?: unknown } | null;
+    const hasInAppHistory =
+      typeof historyState?.idx === "number" && historyState.idx > 0;
+    void (hasInAppHistory ? navigate(-1) : navigate("/"));
+  }
+
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-6">
       <button
         type="button"
-        onClick={() =>
-          void (location.key === "default" ? navigate("/") : navigate(-1))
-        }
+        onClick={handleBack}
         className="mb-4 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         <RiArrowLeftLine className="size-4" aria-hidden />

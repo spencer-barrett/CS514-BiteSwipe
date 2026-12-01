@@ -134,6 +134,7 @@ export function SwipeDeck() {
         })
         .catch(() => {
           seen.current.delete(card.id);
+          setExhausted(false);
           setSwipeError("A swipe didn't save — try again later.");
         })
         .finally(() => {
@@ -288,6 +289,11 @@ export function SwipeDeck() {
         <p className="text-sm text-muted-foreground">
           You've swiped through every restaurant we have.
         </p>
+        {swipeError && (
+          <p role="status" className="text-xs text-destructive">
+            {swipeError}
+          </p>
+        )}
         <Link
           to="/saved"
           className="mt-2 inline-flex h-9 items-center justify-center rounded-4xl bg-brand px-5 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand/90"

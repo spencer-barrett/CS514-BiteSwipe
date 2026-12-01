@@ -30,6 +30,12 @@ export function SavedPage() {
   // Incremented on every tab change or full reload so stale Load More responses
   // from a previous tab can never overwrite the current tab's list.
   const requestEpochRef = useRef(0);
+  const itemsRef = useRef<SwipedRestaurant[]>([]);
+
+  function setItemsBoth(next: SwipedRestaurant[]) {
+    itemsRef.current = next;
+    setItems(next);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +49,7 @@ export function SavedPage() {
       })
       .then((data) => {
         if (!cancelled && epoch === requestEpochRef.current) {
-          setItems(data);
+          setItemsBoth(data);
           setHasMore(data.length === PAGE_SIZE);
           setError(null);
         }
@@ -70,7 +76,7 @@ export function SavedPage() {
   function selectTab(nextTab: Tab) {
     if (nextTab === tab) return;
     setTab(nextTab);
-    setItems([]);
+    setItemsBoth([]);
     setHasMore(false);
     setLoading(true);
     setLoadingMore(false);
@@ -88,7 +94,7 @@ export function SavedPage() {
     if (loadingMore || !hasMore || togglingIds.size > 0) return;
     const epoch = requestEpochRef.current;
     const likedParam = tab === "liked" ? "true" : "false";
-    const offset = items.length;
+    const offset = itemsRef.current.length;
 
     setLoadingMore(true);
     setError(null);
@@ -100,11 +106,9 @@ export function SavedPage() {
       const batch: SwipedRestaurant[] = await res.json();
       if (epoch !== requestEpochRef.current) return;
 
-      setItems((prev) => {
-        const existing = new Set(prev.map((item) => item.id));
-        const fresh = batch.filter((item) => !existing.has(item.id));
-        return [...prev, ...fresh];
-      });
+      const existing = new Set(itemsRef.current.map((item) => item.id));
+      const fresh = batch.filter((item) => !existing.has(item.id));
+      setItemsBoth([...itemsRef.current, ...fresh]);
       setHasMore(batch.length === PAGE_SIZE);
     } catch (err) {
       if (epoch === requestEpochRef.current) {
@@ -121,6 +125,7 @@ export function SavedPage() {
 
   async function handleFlipSwipe(restaurant: SwipedRestaurant) {
     if (loadingMore) return;
+    const epoch = requestEpochRef.current;
     const nextLiked = !restaurant.liked;
     setTogglingIds((prev) => new Set(prev).add(restaurant.id));
     setError(null);
@@ -131,11 +136,20 @@ export function SavedPage() {
         body: JSON.stringify({ restaurant_id: restaurant.id, liked: nextLiked }),
       });
       if (!res.ok) throw new Error(`Could not update swipe (${res.status})`);
-      setItems((prev) => prev.filter((item) => item.id !== restaurant.id));
+      if (epoch !== requestEpochRef.current) return;
+
+      const next = itemsRef.current.filter((item) => item.id !== restaurant.id);
+      setItemsBoth(next);
+      if (next.length === 0 && hasMore) {
+        setLoading(true);
+        setReloadKey((k) => k + 1);
+      }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not update restaurant",
-      );
+      if (epoch === requestEpochRef.current) {
+        setError(
+          err instanceof Error ? err.message : "Could not update restaurant",
+        );
+      }
     } finally {
       setTogglingIds((prev) => {
         const next = new Set(prev);
@@ -218,7 +232,7 @@ export function SavedPage() {
             />
           ))}
         </div>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && !hasMore ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card py-16 text-center">
           <p className="text-lg font-semibold text-foreground">
             {tab === "liked"
