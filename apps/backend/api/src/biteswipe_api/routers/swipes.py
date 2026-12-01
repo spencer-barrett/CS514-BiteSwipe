@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import exists, select
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
@@ -21,6 +21,7 @@ from biteswipe_api.schemas.swipe import (
     SwipedRestaurant,
     SwipeResponse,
 )
+from biteswipe_api.services.feed_ranking import build_feed_query
 
 router = APIRouter(prefix="/api", tags=["swipes"])
 
@@ -36,26 +37,16 @@ def feed(
     session: DbSession,
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
     cuisine: Annotated[str | None, Query(description="filter by cuisine name")] = None,
+    lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    lng: Annotated[float | None, Query(ge=-180, le=180)] = None,
 ) -> list[Restaurant]:
-    """Restaurants this user has not swiped yet.
-    """
-    already_swiped = exists().where(
-        Swipe.user_id == user.id,
-        Swipe.restaurant_id == Restaurant.id,
-    )
-
-    stmt = (
-        select(Restaurant)
-        .options(*CARD_LOADERS)
-        .where(~already_swiped)
-        # Best-rated first so the top of the feed is worth looking at.
-        # nullslast() keeps the 4 unrated restaurants from leading.
-        .order_by(Restaurant.external_rating.desc().nullslast(), Restaurant.id)
-        .limit(limit)
-    )
-    if cuisine:
-        stmt = stmt.where(Restaurant.cuisines.any(name=cuisine.strip().lower()))
-
+    """Restaurants this user has not swiped yet, ranked for the user."""
+    if (lat is None) != (lng is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="lat and lng must both be provided or both be omitted",
+        )
+    stmt = build_feed_query(user, limit=limit, cuisine=cuisine, lat=lat, lng=lng)
     return list(session.scalars(stmt))
 
 
@@ -65,8 +56,7 @@ def create_swipe(
     user: CurrentUser,
     session: DbSession,
 ) -> Swipe:
-    """Record a swipe, or change one that already exists.
-    """
+    """Record a swipe, or change one that already exists."""
     stmt = (
         insert(Swipe)
         .values(
@@ -120,8 +110,6 @@ def list_swipes(
     for restaurant, was_liked, swiped_at in session.execute(stmt).all():
         summary = RestaurantSummary.model_validate(restaurant)
         results.append(
-            SwipedRestaurant(
-                **summary.model_dump(), liked=was_liked, swiped_at=swiped_at
-            )
+            SwipedRestaurant(**summary.model_dump(), liked=was_liked, swiped_at=swiped_at)
         )
     return results
