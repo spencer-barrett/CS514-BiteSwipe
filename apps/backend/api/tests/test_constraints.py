@@ -13,6 +13,8 @@ from biteswipe_api.models import (
     RestaurantHour,
     RestaurantPhoto,
     Swipe,
+    User,
+    UserPreferredCuisine,
 )
 from tests.conftest import (
     make_cuisine,
@@ -118,3 +120,48 @@ def test_deleting_restaurant_cascades_to_children(db_session: Session) -> None:
         == []
     )
     assert db_session.scalars(select(Swipe).where(Swipe.restaurant_id == restaurant_id)).all() == []
+
+
+@pytest.mark.parametrize(
+    ("attrs", "constraint_name"),
+    [
+        ({"preferred_price_min": 0}, "ck_users_preferred_price_min"),
+        ({"preferred_price_max": 5}, "ck_users_preferred_price_max"),
+        ({"preferred_price_min": 3, "preferred_price_max": 2}, "ck_users_preferred_price_range"),
+        ({"preferred_radius_mi": 0}, "ck_users_preferred_radius_mi"),
+        ({"preferred_radius_mi": 31}, "ck_users_preferred_radius_mi"),
+        ({"home_lat": Decimal("91.000000"), "home_lng": Decimal("0")}, "ck_users_home_lat"),
+        ({"home_lat": Decimal("0"), "home_lng": Decimal("181.000000")}, "ck_users_home_lng"),
+        ({"home_lat": Decimal("32.715700")}, "ck_users_home_coords_pair"),
+        ({"home_lng": Decimal("-117.161100")}, "ck_users_home_coords_pair"),
+    ],
+)
+def test_user_preference_check_constraints(
+    db_session: Session,
+    attrs: dict[str, object],
+    constraint_name: str,
+) -> None:
+    user = User(firebase_uid="uid-ck-user", email="ck@example.com", **attrs)  # type: ignore[arg-type]
+    db_session.add(user)
+    with pytest.raises(IntegrityError) as exc_info:
+        db_session.flush()
+    assert constraint_name in str(exc_info.value)
+    db_session.rollback()
+
+
+def test_deleting_user_cascades_to_preferred_cuisines(db_session: Session) -> None:
+    cuisine = make_cuisine(db_session, "korean")
+    user = make_user(db_session, firebase_uid="uid-pref-cascade")
+    user.preferred_cuisines = [cuisine]
+    db_session.commit()
+
+    user_id = user.id
+    db_session.delete(db_session.get_one(User, user_id))
+    db_session.commit()
+
+    assert (
+        db_session.scalars(
+            select(UserPreferredCuisine).where(UserPreferredCuisine.user_id == user_id)
+        ).all()
+        == []
+    )
