@@ -272,89 +272,93 @@ function OnboardingForm({ profile }: { profile: UserProfile }) {
   const hasLocation = homeLat !== null && homeLng !== null;
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-8">
-      {isEditing && (
-        <button
-          type="button"
-          onClick={handleBack}
-          className="mb-4 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
-        >
-          <RiArrowLeftLine className="size-4" aria-hidden />
-          <span>Back</span>
-        </button>
-      )}
-
-      <div className="mb-6 text-center sm:text-left">
-        <p className="text-sm font-black tracking-tight text-foreground">
-          <span className="text-brand">Bite</span>Swipe
-        </p>
-        <h1 className="mt-1 text-3xl font-black tracking-tight text-foreground">
-          {isEditing ? "Your taste preferences" : "Tell us what you crave"}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {isEditing
-            ? "Update your favorite cuisines, budget, and distance anytime."
-            : "Pick a few preferences so we can tailor your San Diego recommendations right away."}
-        </p>
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col justify-center px-4 py-4">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-3">
+            {isEditing && (
+              <button
+                type="button"
+                onClick={handleBack}
+                className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                <RiArrowLeftLine className="size-3.5" aria-hidden />
+                <span>Back</span>
+              </button>
+            )}
+            <p className="text-xs font-black tracking-tight text-foreground">
+              <span className="text-brand">Bite</span>Swipe
+            </p>
+          </div>
+          <h1 className="mt-0.5 text-2xl font-black tracking-tight text-foreground">
+            {isEditing ? "Your taste preferences" : "Tell us what you crave"}
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            {isEditing
+              ? "Update your favorite cuisines, budget, and distance anytime."
+              : "Pick a few preferences to tailor your San Diego recommendations."}
+          </p>
+        </div>
       </div>
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-8 rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6"
+        className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5"
       >
         {/* 1. Preferred Cuisines */}
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-foreground">
+        <section className="space-y-2.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-sm font-bold text-foreground">
                 Favorite cuisines
               </h2>
-              <p className="text-xs text-muted-foreground">
-                Choose as many as you like.
-              </p>
-            </div>
-            {selectedCuisines.size > 0 && (
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-semibold text-foreground">
-                  {selectedCuisines.size} selected
+              {selectedCuisines.size > 0 ? (
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="font-semibold text-brand">
+                    {selectedCuisines.size} selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCuisines(new Set())}
+                    className="cursor-pointer text-muted-foreground hover:text-foreground hover:underline"
+                  >
+                    Clear
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  Choose any
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCuisines(new Set())}
-                  className="cursor-pointer text-muted-foreground hover:text-foreground hover:underline"
-                >
-                  Clear
-                </button>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
 
-          <div className="relative">
-            <RiSearchLine
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              type="search"
-              value={cuisineSearch}
-              onChange={(e) => setCuisineSearch(e.target.value)}
-              placeholder="Search cuisines (e.g. mexican, sushi, pizza)…"
-              className="pl-9"
-              aria-label="Search cuisines"
-            />
+            <div className="relative w-full sm:w-64">
+              <RiSearchLine
+                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                value={cuisineSearch}
+                onChange={(e) => setCuisineSearch(e.target.value)}
+                placeholder="Search cuisines…"
+                className="h-8 pl-8 text-xs"
+                aria-label="Search cuisines"
+              />
+            </div>
           </div>
 
           {cuisinesLoading ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {Array.from({ length: 12 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-8 w-20 animate-pulse rounded-full bg-muted"
+                  className="h-7 w-18 animate-pulse rounded-full bg-muted"
                 />
               ))}
             </div>
           ) : cuisinesError ? (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
               <span>{cuisinesError}</span>
               <Button
                 type="button"
@@ -376,7 +380,13 @@ function OnboardingForm({ profile }: { profile: UserProfile }) {
             </p>
           ) : (
             <>
-              <div className="flex flex-wrap gap-2">
+              <div
+                className={
+                  showAllCuisines && !trimmedSearch
+                    ? "flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pr-1"
+                    : "flex flex-wrap gap-1.5"
+                }
+              >
                 {visibleCuisines.map((cuisine) => {
                   const selected = selectedCuisines.has(cuisine.name);
                   return (
@@ -387,12 +397,12 @@ function OnboardingForm({ profile }: { profile: UserProfile }) {
                       onClick={() => toggleCuisine(cuisine.name)}
                       className={
                         selected
-                          ? "inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5 text-xs font-semibold text-brand-foreground capitalize transition-colors hover:bg-brand/90"
-                          : "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-1.5 text-xs font-medium text-foreground capitalize transition-colors hover:bg-muted"
+                          ? "inline-flex cursor-pointer items-center gap-1 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-brand-foreground capitalize transition-colors hover:bg-brand/90"
+                          : "inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-foreground capitalize transition-colors hover:bg-muted"
                       }
                     >
                       {selected && (
-                        <RiCheckLine className="size-3.5" aria-hidden />
+                        <RiCheckLine className="size-3" aria-hidden />
                       )}
                       <span>{cuisine.name}</span>
                     </button>
@@ -415,170 +425,163 @@ function OnboardingForm({ profile }: { profile: UserProfile }) {
           )}
         </section>
 
-        {/* 2. Price Range */}
-        <section className="space-y-3 border-t border-border pt-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-foreground">
-                Price range
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Tap a tier to select, or tap two tiers to pick a range.
-              </p>
+        {/* 2. Price Range & 3. Preferred Distance (side-by-side on sm+) */}
+        <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-2 sm:gap-6">
+          <section className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-sm font-bold text-foreground">Price range</h2>
+              <span className="text-xs font-semibold text-foreground">
+                {formatPriceRange(priceMin, priceMax)}
+              </span>
             </div>
-            <span className="text-xs font-semibold text-foreground">
-              {formatPriceRange(priceMin, priceMax)}
-            </span>
-          </div>
+            <p className="text-[11px] text-muted-foreground">
+              Tap one tier or two tiers for a range.
+            </p>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              aria-pressed={priceMin === null && priceMax === null}
-              onClick={() => {
-                setPriceMin(null);
-                setPriceMax(null);
-              }}
-              className={
-                priceMin === null && priceMax === null
-                  ? "cursor-pointer rounded-full bg-brand px-4 py-1.5 text-xs font-semibold text-brand-foreground transition-colors"
-                  : "cursor-pointer rounded-full border border-border bg-background px-4 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-              }
-            >
-              Any
-            </button>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                aria-pressed={priceMin === null && priceMax === null}
+                onClick={() => {
+                  setPriceMin(null);
+                  setPriceMax(null);
+                }}
+                className={
+                  priceMin === null && priceMax === null
+                    ? "cursor-pointer rounded-full bg-brand px-3 py-1 text-xs font-semibold text-brand-foreground transition-colors"
+                    : "cursor-pointer rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                }
+              >
+                Any
+              </button>
 
-            {PRICE_LEVELS.map((level) => {
-              const hasPriceRange = priceMin !== null || priceMax !== null;
-              const inRange =
-                hasPriceRange &&
-                level >= (priceMin ?? 1) &&
-                level <= (priceMax ?? 4);
-              return (
-                <button
-                  key={level}
-                  type="button"
-                  aria-pressed={inRange}
-                  onClick={() => handlePriceClick(level)}
-                  className={
-                    inRange
-                      ? "min-w-14 cursor-pointer rounded-full bg-brand px-4 py-1.5 text-xs font-semibold text-brand-foreground transition-colors"
-                      : "min-w-14 cursor-pointer rounded-full border border-border bg-background px-4 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                  }
-                >
-                  {"$".repeat(level)}
-                </button>
-              );
-            })}
-          </div>
-        </section>
+              {PRICE_LEVELS.map((level) => {
+                const hasPriceRange = priceMin !== null || priceMax !== null;
+                const inRange =
+                  hasPriceRange &&
+                  level >= (priceMin ?? 1) &&
+                  level <= (priceMax ?? 4);
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    aria-pressed={inRange}
+                    onClick={() => handlePriceClick(level)}
+                    className={
+                      inRange
+                        ? "min-w-11 cursor-pointer rounded-full bg-brand px-3 py-1 text-xs font-semibold text-brand-foreground transition-colors"
+                        : "min-w-11 cursor-pointer rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                    }
+                  >
+                    {"$".repeat(level)}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
-        {/* 3. Distance & Location */}
-        <section className="space-y-3 border-t border-border pt-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-foreground">
+          <section className="space-y-2 border-t border-border pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-sm font-bold text-foreground">
                 Preferred distance
               </h2>
-              <p className="text-xs text-muted-foreground">
-                How far are you usually willing to go?
-              </p>
+              <span className="text-xs font-semibold text-foreground">
+                {radiusMi !== null ? `Within ${radiusMi} mi` : "Any distance"}
+              </span>
             </div>
-            <span className="text-xs font-semibold text-foreground">
-              {radiusMi !== null ? `Within ${radiusMi} mi` : "Any distance"}
-            </span>
-          </div>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              aria-pressed={radiusMi === null}
-              onClick={() => setRadiusMi(null)}
-              className={
-                radiusMi === null
-                  ? "cursor-pointer rounded-full bg-brand px-3.5 py-1.5 text-xs font-semibold text-brand-foreground transition-colors"
-                  : "cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-              }
-            >
-              Any
-            </button>
-            {RADIUS_OPTIONS.map((miles) => {
-              const selected = radiusMi === miles;
-              return (
-                <button
-                  key={miles}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setRadiusMi(miles)}
-                  className={
-                    selected
-                      ? "cursor-pointer rounded-full bg-brand px-3.5 py-1.5 text-xs font-semibold text-brand-foreground transition-colors"
-                      : "cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                  }
-                >
-                  {miles} mi
-                </button>
-              );
-            })}
-          </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                aria-pressed={radiusMi === null}
+                onClick={() => setRadiusMi(null)}
+                className={
+                  radiusMi === null
+                    ? "cursor-pointer rounded-full bg-brand px-3 py-1 text-xs font-semibold text-brand-foreground transition-colors"
+                    : "cursor-pointer rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                }
+              >
+                Any
+              </button>
+              {RADIUS_OPTIONS.map((miles) => {
+                const selected = radiusMi === miles;
+                return (
+                  <button
+                    key={miles}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setRadiusMi(miles)}
+                    className={
+                      selected
+                        ? "cursor-pointer rounded-full bg-brand px-3 py-1 text-xs font-semibold text-brand-foreground transition-colors"
+                        : "cursor-pointer rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                    }
+                  >
+                    {miles} mi
+                  </button>
+                );
+              })}
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={locating || submitting}
-              onClick={handleUseMyLocation}
-            >
-              <RiMapPinLine className="size-4" aria-hidden />
-              {locating
-                ? "Getting location…"
-                : hasLocation
-                  ? "Update my location"
-                  : "Use my location"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={locating || submitting}
+                onClick={handleUseMyLocation}
+              >
+                <RiMapPinLine className="size-3.5" aria-hidden />
+                {locating
+                  ? "Getting location…"
+                  : hasLocation
+                    ? "Update location"
+                    : "Use my location"}
+              </Button>
 
-            {hasLocation && (
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs text-secondary-foreground">
-                <span>
-                  Saved ({homeLat.toFixed(2)}, {homeLng.toFixed(2)})
-                </span>
-                <button
-                  type="button"
-                  onClick={clearLocation}
-                  aria-label="Clear saved location"
-                  className="cursor-pointer rounded-full p-0.5 hover:bg-muted"
-                >
-                  <RiCloseLine className="size-3.5" aria-hidden />
-                </button>
-              </div>
+              {hasLocation && (
+                <div className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-[11px] text-secondary-foreground">
+                  <span>
+                    {homeLat.toFixed(2)}, {homeLng.toFixed(2)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={clearLocation}
+                    aria-label="Clear saved location"
+                    className="cursor-pointer rounded-full p-0.5 hover:bg-muted"
+                  >
+                    <RiCloseLine className="size-3" aria-hidden />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {!hasLocation && radiusMi !== null && !locationError && (
+              <p className="text-[11px] text-muted-foreground">
+                Tap "Use my location" to set your starting point.
+              </p>
             )}
-          </div>
 
-          {!hasLocation && radiusMi !== null && !locationError && (
-            <p className="text-xs text-muted-foreground">
-              Tap "Use my location" so we know where to measure distance from.
-            </p>
-          )}
-
-          {locationError && (
-            <p role="status" className="text-xs text-destructive">
-              {locationError}
-            </p>
-          )}
-        </section>
+            {locationError && (
+              <p role="status" className="text-[11px] text-destructive">
+                {locationError}
+              </p>
+            )}
+          </section>
+        </div>
 
         {submitError && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-xs text-destructive">
             {submitError}
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
           {!isEditing ? (
             <Button
               type="button"
               variant="ghost"
+              size="sm"
               disabled={submitting}
               onClick={handleSkip}
             >
@@ -590,9 +593,8 @@ function OnboardingForm({ profile }: { profile: UserProfile }) {
 
           <Button
             type="submit"
-            size="lg"
             disabled={submitting}
-            className="bg-brand text-brand-foreground hover:bg-brand/90"
+            className="bg-brand px-5 text-brand-foreground hover:bg-brand/90"
           >
             {submitting
               ? "Saving…"
