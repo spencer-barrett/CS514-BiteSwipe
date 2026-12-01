@@ -106,6 +106,160 @@ def test_feed_cold_start_preserves_rating_order_across_full_range(
     assert [r["id"] for r in res.json()] == [high.id, low.id, zero.id, unrated.id]
 
 
+def test_feed_boosts_onboarding_preferred_cuisines_and_handles_tagless(
+    auth_client_for: AuthClientFactory,
+    db_session: Session,
+) -> None:
+    sushi = make_cuisine(db_session, "sushi")
+    burgers = make_cuisine(db_session, "burgers")
+
+    preferred_spot = make_restaurant(
+        db_session,
+        name="Solid Sushi",
+        address_line1="201 Pref St",
+        external_rating=Decimal("4.0"),
+        cuisines=[sushi],
+    )
+    other_spot = make_restaurant(
+        db_session,
+        name="Top Burgers",
+        address_line1="202 Pref St",
+        external_rating=Decimal("4.9"),
+        cuisines=[burgers],
+    )
+    tagless_spot = make_restaurant(
+        db_session,
+        name="Tagless Diner",
+        address_line1="203 Pref St",
+        external_rating=Decimal("4.5"),
+        cuisines=[],
+    )
+    db_session.commit()
+
+    authed = auth_client_for(uid="uid-onboard-rank", email="pref@example.com")
+    pref_res = authed.put("/api/me/preferences", json={"preferred_cuisines": ["sushi"]})
+    assert pref_res.status_code == 200
+
+    res = authed.get("/api/feed")
+    assert res.status_code == 200
+    ids = [r["id"] for r in res.json()]
+    assert ids.index(preferred_spot.id) < ids.index(other_spot.id)
+    # Tagless restaurant still scores by rating without getting NULLed out.
+    assert ids.index(other_spot.id) < ids.index(tagless_spot.id)
+
+
+def test_feed_adapts_to_swipe_likes_and_passes(
+    auth_client_for: AuthClientFactory,
+    db_session: Session,
+) -> None:
+    thai = make_cuisine(db_session, "thai")
+    pizza = make_cuisine(db_session, "pizza")
+    sushi = make_cuisine(db_session, "sushi")
+
+    # Seed history restaurants for swipes.
+    past_thai = [
+        make_restaurant(
+            db_session,
+            name=f"Past Thai {i}",
+            address_line1=f"{i} Thai Rd",
+            cuisines=[thai],
+        )
+        for i in range(3)
+    ]
+    past_pizza = [
+        make_restaurant(
+            db_session,
+            name=f"Past Pizza {i}",
+            address_line1=f"{i} Pizza Rd",
+            cuisines=[pizza],
+        )
+        for i in range(3)
+    ]
+
+    # Candidate restaurants with identical ratings so swipe affinity decides order.
+    cand_thai = make_restaurant(
+        db_session,
+        name="Candidate Thai",
+        address_line1="10 Cand St",
+        external_rating=Decimal("4.3"),
+        cuisines=[thai],
+    )
+    cand_sushi = make_restaurant(
+        db_session,
+        name="Candidate Sushi",
+        address_line1="11 Cand St",
+        external_rating=Decimal("4.3"),
+        cuisines=[sushi],
+    )
+    cand_pizza = make_restaurant(
+        db_session,
+        name="Candidate Pizza",
+        address_line1="12 Cand St",
+        external_rating=Decimal("4.3"),
+        cuisines=[pizza],
+    )
+    db_session.commit()
+
+    authed = auth_client_for(uid="uid-swipe-adapt", email="adapt@example.com")
+    for r in past_thai:
+        assert (
+            authed.post("/api/swipes", json={"restaurant_id": r.id, "liked": True}).status_code
+            == 200
+        )
+    for r in past_pizza:
+        assert (
+            authed.post("/api/swipes", json={"restaurant_id": r.id, "liked": False}).status_code
+            == 200
+        )
+
+    res = authed.get("/api/feed")
+    assert res.status_code == 200
+    ids = [r["id"] for r in res.json()]
+    assert ids.index(cand_thai.id) < ids.index(cand_sushi.id) < ids.index(cand_pizza.id)
+
+
+def test_feed_boosts_preferred_price_range_and_keeps_null_neutral(
+    auth_client_for: AuthClientFactory,
+    db_session: Session,
+) -> None:
+    in_range = make_restaurant(
+        db_session,
+        name="Budget Tacos",
+        address_line1="301 Price St",
+        price_level=1,
+        external_rating=Decimal("4.2"),
+    )
+    unpriced = make_restaurant(
+        db_session,
+        name="Unpriced Cafe",
+        address_line1="302 Price St",
+        price_level=None,
+        external_rating=Decimal("4.2"),
+    )
+    too_pricey = make_restaurant(
+        db_session,
+        name="Steakhouse",
+        address_line1="303 Price St",
+        price_level=4,
+        external_rating=Decimal("4.2"),
+    )
+    db_session.commit()
+
+    authed = auth_client_for(uid="uid-price-rank", email="price@example.com")
+    pref_res = authed.put(
+        "/api/me/preferences",
+        json={"preferred_price_min": 1, "preferred_price_max": 2},
+    )
+    assert pref_res.status_code == 200
+
+    res = authed.get("/api/feed")
+    assert res.status_code == 200
+    ids = [r["id"] for r in res.json()]
+    # Out-of-range restaurants stay in the feed (soft boost), ranked below neutral & in-range.
+    assert set(ids) == {in_range.id, unpriced.id, too_pricey.id}
+    assert ids.index(in_range.id) < ids.index(unpriced.id) < ids.index(too_pricey.id)
+
+
 def test_create_swipe_upserts_and_returns_404_for_missing_restaurant(
     auth_client_for: AuthClientFactory,
     db_session: Session,
