@@ -138,6 +138,7 @@ def build_photos(data_dir: Path) -> list[dict[str, Any]]:
             "restaurant_id": int(row["restaurant_id"]),
             "photo_ref": row["photo_ref"].strip(),
             "position": int(row["position"]),
+            "url": as_str(row.get("url", "")),
         }
         for row in read_csv(data_dir / "restaurant_photos.csv")
     ]
