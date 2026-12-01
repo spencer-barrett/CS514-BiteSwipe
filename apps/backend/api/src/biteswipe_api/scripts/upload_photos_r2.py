@@ -12,17 +12,20 @@ photos that already point to `R2_PUBLIC_BASE_URL`.
 Usage (from `apps/backend/api`):
     uv run python -m biteswipe_api.scripts.upload_photos_r2 --dry-run
     uv run python -m biteswipe_api.scripts.upload_photos_r2 --limit 5
-    uv run python -m biteswipe_api.scripts.upload_photos_r2
+    uv run python -m biteswipe_api.scripts.upload_photos_r2 \\
+        --update-csv data/clean/restaurant_photos.csv
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import io
 import sys
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol, cast
 
 import boto3  # pyright: ignore[reportMissingTypeStubs]
@@ -252,6 +255,52 @@ def sync_photos_to_r2(
     return stats
 
 
+PHOTO_CSV_FIELDS: tuple[str, ...] = ("restaurant_id", "photo_ref", "position", "url")
+
+
+def export_photo_urls_to_csv(session: Session, csv_path: Path) -> int:
+    """Write persisted `restaurant_photos.url` values from Postgres back into a clean CSV."""
+    if not csv_path.exists():
+        raise FileNotFoundError(f"missing CSV: {csv_path}")
+
+    stmt = select(
+        RestaurantPhoto.restaurant_id,
+        RestaurantPhoto.position,
+        RestaurantPhoto.url,
+    ).where(RestaurantPhoto.url.is_not(None))
+    urls_by_key: dict[tuple[int, int], str] = {
+        (int(rest_id), int(pos)): str(url)
+        for rest_id, pos, url in session.execute(stmt).all()
+        if url is not None
+    }
+
+    updated_rows: list[dict[str, str]] = []
+    populated_count = 0
+    with csv_path.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            key = (int(row["restaurant_id"]), int(row["position"]))
+            url = urls_by_key.get(key) or (row.get("url") or "").strip()
+            if url:
+                populated_count += 1
+            updated_rows.append(
+                {
+                    "restaurant_id": row["restaurant_id"].strip(),
+                    "photo_ref": row["photo_ref"].strip(),
+                    "position": row["position"].strip(),
+                    "url": url,
+                }
+            )
+
+    tmp_path = csv_path.with_suffix(".csv.tmp")
+    with tmp_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=PHOTO_CSV_FIELDS)
+        writer.writeheader()
+        for row in updated_rows:
+            writer.writerow(row)
+    tmp_path.replace(csv_path)
+    return populated_count
+
+
 def _format_mb(byte_count: int) -> str:
     return f"{byte_count / (1024 * 1024):.2f} MB"
 
@@ -292,6 +341,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=0.05,
         help="seconds to pause between photo downloads (default: 0.05)",
     )
+    parser.add_argument(
+        "--update-csv",
+        type=Path,
+        default=None,
+        help=(
+            "write persisted R2 URLs back into restaurant_photos.csv "
+            "(e.g. data/clean/restaurant_photos.csv)"
+        ),
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -321,9 +379,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             delay=args.delay,
         )
 
-    if args.dry_run:
-        print(f"dry run: {stats.candidates} photo(s) pending upload to {settings.r2_bucket}")
-        return 0
+        if args.dry_run:
+            print(f"dry run: {stats.candidates} photo(s) pending upload to {settings.r2_bucket}")
+            return 0
+
+        if args.update_csv is not None:
+            populated = export_photo_urls_to_csv(session, args.update_csv)
+            print(f"updated {args.update_csv}: {populated} photo URL(s) populated")
 
     print(
         f"done: uploaded={stats.uploaded} failed={stats.failed} candidates={stats.candidates} "

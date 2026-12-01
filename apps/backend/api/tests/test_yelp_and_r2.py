@@ -40,6 +40,7 @@ from biteswipe_api.scripts.seed import (
 )
 from biteswipe_api.scripts.upload_photos_r2 import (
     CACHE_CONTROL_IMMUTABLE,
+    export_photo_urls_to_csv,
     sync_photos_to_r2,
     to_webp,
 )
@@ -606,3 +607,51 @@ def test_sync_photos_to_r2_uploads_is_idempotent_and_isolates_failures(
             delay=0.0,
         )
     assert force_stats.candidates == 2
+
+
+def test_export_photo_urls_to_csv_updates_csv_for_seeding(
+    tmp_path: Path, db_session: Session
+) -> None:
+    restaurant = make_restaurant(db_session, name="CSV Sushi", address_line1="777 India St")
+    make_photo(
+        db_session,
+        restaurant,
+        position=0,
+        photo_ref="https://s3-media0.fl.yelpcdn.com/bphoto/a/o.jpg",
+        url=f"https://photos.biteswipe.app/restaurants/{restaurant.id}/0.webp",
+    )
+    make_photo(
+        db_session,
+        restaurant,
+        position=1,
+        photo_ref="https://s3-media0.fl.yelpcdn.com/bphoto/b/o.jpg",
+        url=None,
+    )
+    db_session.commit()
+
+    csv_path = tmp_path / "restaurant_photos.csv"
+    csv_path.write_text(
+        "restaurant_id,photo_ref,position,url\n"
+        f"{restaurant.id},https://s3-media0.fl.yelpcdn.com/bphoto/a/o.jpg,0,\n"
+        f"{restaurant.id},https://s3-media0.fl.yelpcdn.com/bphoto/b/o.jpg,1,\n",
+        encoding="utf-8",
+    )
+
+    populated = export_photo_urls_to_csv(db_session, csv_path)
+    assert populated == 1
+
+    reloaded = build_photos(tmp_path)
+    assert reloaded == [
+        {
+            "restaurant_id": restaurant.id,
+            "photo_ref": "https://s3-media0.fl.yelpcdn.com/bphoto/a/o.jpg",
+            "position": 0,
+            "url": f"https://photos.biteswipe.app/restaurants/{restaurant.id}/0.webp",
+        },
+        {
+            "restaurant_id": restaurant.id,
+            "photo_ref": "https://s3-media0.fl.yelpcdn.com/bphoto/b/o.jpg",
+            "position": 1,
+            "url": None,
+        },
+    ]
