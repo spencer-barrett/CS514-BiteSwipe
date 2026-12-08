@@ -1,0 +1,38 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { posts, initials, type BlogPost } from "../../data/blog/posts";
+
+export function getStaticPaths() {
+    return posts.map((post) => ({
+        params: { slug: post.slug },
+        props: { post },
+    }));
+}
+
+interface Props {
+    post: BlogPost;
+}
+
+const { post } = Astro.props;
+---
+
+<Layout>
+    <main class="min-h-screen bg-neutral-950 text-white">
+        <article class="mx-auto flex max-w-3xl flex-col gap-6 px-6 pt-36 pb-24">
+            <a href="/blog" class="text-sm font-semibold uppercase tracking-widest text-brand hover:underline">
+                ← Blog
+            </a>
+
+            <div class="flex items-center gap-4">
+                <div class="flex h-14 w-14 items-center justify-center rounded-full bg-brand text-xl font-bold">
+                    {initials(post.author)}
+                </div>
+                <h1 class="text-4xl font-black tracking-tight md:text-5xl">{post.author}</h1>
+            </div>
+
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-8">
+                <p class="text-lg leading-relaxed text-neutral-300">{post.body}</p>
+            </div>
+        </article>
+    </main>
+</Layout>
