@@ -2,55 +2,157 @@
 import Layout from "../layouts/Layout.astro";
 
 const team = [
-    {name: "Spencer Barrett", role: "Frontend: Sign Up Page" },
-    { name: "Vineet Gupta", role: "Backend (FastAPI)" },
-    { name: "Nick Garza", role: "Frontend: Blog Page" },
-    { name: "Mikai Miranda", role: "Frontend: About page" },
+    {
+        name: "Spencer Barrett",
+        role: "Full-Stack & Database Lead",
+        description:
+            "Leads BiteSwipe's technical architecture across the web app, API, and database. Spencer built the foundation for secure sign-in, restaurant data, and a smooth swiping experience.",
+    },
+    {
+        name: "Vineet Gupta",
+        role: "Backend (FastAPI)",
+        description: "Focuses on the server side of BiteSwipe, working with FastAPI to support reliable communication between the app and its data, so users get fast, relevant restaurant results.", 
+    },
+    {
+        name: "Nick Garza",
+        role: "Frontend Developer",
+        description: "Develops user-facing features with an emphasis on clear, engaging content. Nick built the BiteSwipe blog, giving visitors a closer look at the ideas behind the product.",
+    },
+    {
+        name: "Mikai Miranda",
+        role: "Frontend Developer",
+        description:
+            "Crafts the user-facing side of BiteSwipe with an eye for clarity and consistent design. Mikai designed and built the About page, presenting our mission, vision, and team.",
+    },
+    {
+        name: "Liam Horgan",
+        role: "Documentation & Presentation Lead", 
+        description:
+            "Shapes how BiteSwipe's work is documented and presented. Liam contributed to the project documentation and the Google Slides presentation, helping communicate the product and its goals clearly.",
+    },
+];
+
+const roadmap = [
+    {
+        title: "Group Swiping",
+        description:
+            "Swipe together with friends and family, and get matched on a restaurant everyone likes.",
+    },
+    {
+        title: "Smarter Recommendations",
+        description:
+            "Build on today's cuisine learning so your feed also picks up on your habits around price, distance, and time of day.",
+    },
+    {
+        title: "Beyond San Diego",
+        description:
+            "Bring BiteSwipe to more cities, so you can find your next meal at home or while traveling.",
+    },
 ];
 ---
 
 <Layout>
-    <main class="hero">
-        <div class="overlay"></div>
-        <div class="content gap-6">
-            <h1>About <span>BiteSwipe</span></h1>
+    <main class="min-h-screen bg-neutral-950 text-white">
+        <div class="mx-auto flex max-w-5xl flex-col items-center gap-6 px-6 pt-36 pb-24 text-center">
 
-            <p class="text-white max-w-2xl">
-                BiteSwipe is a software company created by a team of SDSU CS514 students. 
-                We're building a database-driven app that helps hungry people discover restaurants
-                through a simple swipe, with a filtering system to ensure the best options available.
+            <p class="text-sm font-semibold uppercase tracking-widest text-brand">
+                Our Story
+            </p>
+            <h1 class="text-5xl font-black tracking-tight md:text-7xl">
+                About <span class="text-brand">Bite</span>Swipe
+            </h1>
+            <p class="max-w-2xl text-lg leading-relaxed text-neutral-300">
+                BiteSwipe is a software company created by CS514 students. We are building a database-driven app that helps 
+                hungry people discover restaurants through a simple swipe, including a filtering system to ensure the best options available.
             </p>
 
-            <h2>Our Mission</h2>
-            <p class="text-white max-w-2xl">
-                To make every dining decision quick, confident, and stress-free by matching you to restaurants that fit your taste, budget and location. 
-                To find what's right, you can rely on BiteSwipe!
-            </p>
-            <h2>The Problem</h2>
-            <p class="text-white max-w-2xl">
-                Finding a restaurant can be frustrating after scrolling through endless reviews and lists.
-                There are many choices and factors to weigh in, like taste, budget and location.
-                A simple decision can turn into a long search and when you're eating with others,
-                finding the right place everyone likes is much harder.
-            </p>
+            <section class="mt-12 w-full border-y border-white/10 py-16">
+                <h2 class="text-sm font-semibold uppercase tracking-widest text-brand">
+                    Our Mission
+                </h2>
+                <p class="mx-auto mt-6 max-w-3xl text-2xl font-semibold leading-snug md:text-4xl">
+                    To make every dining decision quick, confident, and stress-free by
+                    matching you to restaurants that fit your taste, budget, and location.
+                </p>
+            </section>
 
-            <h2>Value to Users</h2>
-            <p class="text-white max-w-2xl">
-                With BiteSwipe, you spend less time searching and more time eating. 
-                With our swipe-based approach, you can easily find restaurants that fit your preferences
-                in terms of rating, price, distance and cuisine. Whether you are craving something familiar or
-                trying something new, BiteSwipe helps you decide with confidence. 
-            </p>
+            <div class="mt-8 grid w-full grid-cols-1 gap-6 text-left md:grid-cols-2">
+                <section class="rounded-2xl border border-white/10 bg-white/5 p-8">
+                    <h2 class="text-sm font-semibold uppercase tracking-widest text-brand">
+                        The Problem
+                    </h2>
+                    <h3 class="mt-4 text-2xl font-bold">
+                        Too many choices, too little time
+                    </h3>
+                    <p class="mt-4 leading-relaxed text-neutral-300">
+                        Finding a restaurant can be frustrating after scrolling through endless
+                        reviews and lists. Taste, budget, and location all factor in, so a simple
+                        decision can turn into a long search. When you're eating with others,
+                        finding a place everyone likes is even harder.
+                    </p>
+                </section>
 
-            <h2>Meet the Team</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl w-full">
-                {team.map((member) => (
-                    <div class="rounded-xl bg-white/10 p-4 text-white">
-                    <p class="font-bold">{member.name}</p>
-                    <p class="text-sm">{member.role}</p>
-                </div>
-                ))}
+                <section class="rounded-2xl border border-white/10 bg-white/5 p-8">
+                    <h2 class="text-sm font-semibold uppercase tracking-widest text-brand">
+                        Value to Users
+                    </h2>
+                    <h3 class="mt-4 text-2xl font-bold">
+                        Less searching, more eating
+                    </h3>
+                    <p class="mt-4 leading-relaxed text-neutral-300">
+                        Our swipe-based approach helps you find restaurants that fit your
+                        preferences for rating, price, distance, and cuisine. Whether you're
+                        craving something familiar or trying something new, BiteSwipe helps you
+                        decide with confidence.
+                    </p>
+                </section>
             </div>
+
+
+            <section class="mt-16 w-full">
+                <h2 class="text-sm font-semibold uppercase tracking-widest text-brand">
+                    Our Vision
+                </h2>
+                <h3 class="mt-4 text-3xl font-bold md:text-4xl">Where we're headed</h3>
+                <p class="mx-auto mt-4 max-w-2xl leading-relaxed text-neutral-300">
+                    We see BiteSwipe growing from a class project into a startup that makes
+                    choosing where to eat easy for anyone, anywhere.
+                </p>
+
+                <div class="mt-10 grid grid-cols-1 gap-6 text-left md:grid-cols-3">
+                    {roadmap.map((item, index) => (
+                        <div class="rounded-2xl border border-white/10 bg-white/5 p-6">
+                            <p class="text-3xl font-black text-brand">0{index + 1}</p>
+                            <h4 class="mt-4 text-xl font-bold">{item.title}</h4>
+                            <p class="mt-2 leading-relaxed text-neutral-300">{item.description}</p>
+                        </div>
+                    ))}
+                </div>
+            </section>
+
+            
+            <section class="mt-16 w-full border-t border-white/10 pt-16">
+                <h2 class="text-sm font-semibold uppercase tracking-widest text-brand">
+                    Meet the Team
+                </h2>
+                <h3 class="mt-4 text-3xl font-bold md:text-4xl">The people behind BiteSwipe</h3>
+
+                <div class="mt-10 grid grid-cols-1 gap-6 text-left sm:grid-cols-2">
+                    {team.map((member) => (
+                        <div class="rounded-2xl border border-white/10 bg-white/5 p-6">
+                            <div class="flex h-12 w-12 items-center justify-center rounded-full bg-brand text-lg font-bold">
+                                {member.name.split(" ").map((part) => part[0]).join("")}
+                            </div>
+                            <h4 class="mt-4 text-xl font-bold">{member.name}</h4>
+                            <p class="text-sm font-semibold text-brand">{member.role}</p>
+                            {member.description && (
+                                <p class="mt-3 leading-relaxed text-neutral-300">{member.description}</p>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            </section>
+
         </div>
     </main>
 </Layout>
